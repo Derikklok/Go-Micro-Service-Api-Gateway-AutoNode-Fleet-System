@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  api-gateway:
+    build: .
+    ports:
+      - "9000:9000"
+    env_file:
+      - .env
+    depends_on:
+      - redis # If you decide to run redis locally in docker
+
+  # Example Redis service if you want to run it locally
+  # redis:
+  #   image: redis:alpine
+  #   ports:
+  #     - "6379:6379"

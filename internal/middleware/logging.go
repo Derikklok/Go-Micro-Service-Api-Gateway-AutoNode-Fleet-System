@@ -1,28 +1,49 @@
 package middleware
 
 import (
-	"log"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
-func Logger() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		t := time.Now()
+var Logger *zap.Logger
 
-		// Before request
+func InitLogger() {
+	config := zap.NewProductionConfig()
+	config.OutputPaths = []string{"stdout"}
+	var err error
+	Logger, err = config.Build()
+	if err != nil {
+		panic(err)
+	}
+}
+
+func GinZapLogger() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		path := c.Request.URL.Path
+		query := c.Request.URL.RawQuery
+
 		c.Next()
 
-		// After request
-		latency := time.Since(t)
+		latency := time.Since(start)
 		status := c.Writer.Status()
 
-		log.Printf("[GATEWAY] %s %s | %d | %v",
-			c.Request.Method,
-			c.Request.URL.Path,
-			status,
-			latency,
-		)
+		if len(c.Errors) > 0 {
+			for _, e := range c.Errors.Errors() {
+				Logger.Error(e)
+			}
+		} else {
+			Logger.Info(path,
+				zap.Int("status", status),
+				zap.String("method", c.Request.Method),
+				zap.String("path", path),
+				zap.String("query", query),
+				zap.String("ip", c.ClientIP()),
+				zap.String("user-agent", c.Request.UserAgent()),
+				zap.Duration("latency", latency),
+			)
+		}
 	}
 }
